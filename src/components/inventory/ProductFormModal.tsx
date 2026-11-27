@@ -1,0 +1,91 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
+import { Field, Input, Select } from "@/components/ui/Field";
+import { api } from "@/lib/api";
+import { Category, Product } from "@/lib/inventory";
+
+const empty = { name: "", categoryId: "", newCategory: "", price: "", costPrice: "", barcode: "", sku: "", reorderLevel: "10", expiryDate: "", initialStock: "0" };
+
+export function ProductFormModal({ open, product, onClose, onSaved }: {
+  open: boolean; product: Product | null; onClose: () => void; onSaved: (p: Product) => void;
+}) {
+  const [f, setF] = useState(empty);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const editing = !!product;
+  const set = (k: keyof typeof empty) => (e: React.ChangeEvent<any>) => setF((s) => ({ ...s, [k]: e.target.value }));
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    setF(product ? {
+      name: product.name, categoryId: product.category?.id ?? "", newCategory: "", price: String(product.price),
+      costPrice: product.costPrice != null ? String(product.costPrice) : "", barcode: product.barcode ?? "",
+      sku: product.sku ?? "", reorderLevel: String(product.reorderLevel),
+      expiryDate: product.expiryDate ? product.expiryDate.slice(0, 10) : "", initialStock: "0",
+    } : empty);
+    api<Category[]>("/categories").then(setCats).catch(() => {});
+  }, [open, product]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (f.categoryId === "__new" && !f.newCategory.trim()) return setError("Enter a name for the new category");
+    setSaving(true);
+    try {
+      let categoryId: string | null = f.categoryId || null;
+      if (f.categoryId === "__new") {
+        const c = await api<Category>("/categories", { method: "POST", body: JSON.stringify({ name: f.newCategory }) });
+        categoryId = c.id;
+      }
+      const body: any = {
+        name: f.name, categoryId, price: Number(f.price),
+        costPrice: f.costPrice === "" ? null : Number(f.costPrice),
+        barcode: f.barcode || null, sku: f.sku || null,
+        reorderLevel: Number(f.reorderLevel || 0), expiryDate: f.expiryDate || null,
+      };
+      if (!editing) body.initialStock = Number(f.initialStock || 0);
+      const saved = await api<Product>(editing ? `/products/${product!.id}` : "/products", {
+        method: editing ? "PATCH" : "POST", body: JSON.stringify(body),
+      });
+      onSaved(saved);
+    } catch (err: any) { setError(err.message); } finally { setSaving(false); }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={editing ? "Edit Product" : "Add Product"} size="lg"
+      footer={<>
+        <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+        <Button type="submit" form="product-form" loading={saving}>{editing ? "Save Changes" : "Add Product"}</Button>
+      </>}>
+      <form id="product-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">{error}</div>}
+        <div className="sm:col-span-2"><Field label="Product Name" required><Input required value={f.name} onChange={set("name")} placeholder="e.g. Indomie Noodles" /></Field></div>
+        <div className="space-y-2">
+          <Field label="Category">
+            <Select value={f.categoryId} onChange={set("categoryId")}>
+              <option value="">No category</option>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="__new">+ New category…</option>
+            </Select>
+          </Field>
+          {f.categoryId === "__new" && <Input autoFocus value={f.newCategory} onChange={set("newCategory")} placeholder="New category name (e.g. Drinks)" />}
+        </div>
+        <Field label="Barcode">
+          {/* A USB scanner types the code here and presses Enter, so Enter must not submit the form. */}
+          <Input name="barcode" value={f.barcode} onChange={set("barcode")} placeholder="Scan or type barcode"
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
+        </Field>
+        <Field label="Selling Price (₦)" required><Input required type="number" min="0" step="any" value={f.price} onChange={set("price")} /></Field>
+        <Field label="Cost Price (₦)"><Input type="number" min="0" step="any" value={f.costPrice} onChange={set("costPrice")} /></Field>
+        {!editing && <Field label="Opening Stock"><Input type="number" min="0" value={f.initialStock} onChange={set("initialStock")} /></Field>}
+        <Field label="Low-stock Alert Level"><Input type="number" min="0" value={f.reorderLevel} onChange={set("reorderLevel")} /></Field>
+        <Field label="Expiry Date"><Input type="date" value={f.expiryDate} onChange={set("expiryDate")} /></Field>
+        <Field label="SKU (optional)"><Input value={f.sku} onChange={set("sku")} /></Field>
+      </form>
+    </Modal>
+  );
+}
