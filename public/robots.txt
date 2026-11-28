@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://fastcart-inventory-client.vercel.app/sitemap.xml

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   },
 
   description:
-    "Manage supermarket and pharmacy inventory, track sales, monitor stock levels, manage employees and grow your business with FastCart.",
+  "FastCart helps supermarkets and pharmacies manage inventory, track sales, monitor stock levels, manage employees and grow their businesses with ease.",
 
   applicationName: "FastCart",
 
