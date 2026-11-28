@@ -1,0 +1,16 @@
+﻿
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" fill="none">
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 43H55" stroke="#F97316" stroke-width="11"/>
+    <path d="M10 65H48" stroke="#F97316" stroke-width="11"/>
+    <path d="M25 87H55" stroke="#F97316" stroke-width="11"/>
+    <path d="M54 29H82L99 91H151L169 48H91" stroke="#FFFFFF" stroke-width="10"/>
+    <path d="M103 62H158" stroke="#FFFFFF" stroke-width="7"/>
+    <circle cx="111" cy="111" r="8" fill="#F97316" stroke="none"/>
+    <circle cx="151" cy="111" r="8" fill="#F97316" stroke="none"/>
+  </g>
+  <text x="195" y="91" font-family="Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-2">
+    <tspan fill="#FFFFFF">Fast</tspan><tspan fill="#F97316">Cart</tspan>
+  </text>
+</svg>
+

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, Crown, HelpCircle, ShoppingCart, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, HelpCircle, X } from "lucide-react";
+import Image from "next/image";
 import { NAV, canSee } from "@/lib/nav";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/format";
@@ -18,7 +19,14 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: {
     return (
       <div className="flex h-full flex-col bg-navy-800 text-slate-300">
         <div className={cn("flex items-center gap-3 px-5 py-5", slim && "justify-center px-2")}>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-white"><ShoppingCart className="h-5 w-5" /></span>
+          <Image
+            src="/fastcart-logo.svg"
+            alt="FastCart logo"
+            width={150}
+            height={42}
+            priority
+            className={cn("h-10 w-auto shrink-0", slim && "h-9 w-9 object-contain")}
+          />
           {!slim && (
             <div className="leading-tight">
               <p className="text-lg font-bold text-white">FastCart</p>
