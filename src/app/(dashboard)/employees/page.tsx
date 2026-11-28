@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Clock, Mail, PauseCircle, Plus, Search, Trash2, UserCheck, Users } from "lucide-react";
+import { ChevronRight, Clock, Mail, PauseCircle, Plus, Search, Trash2, UserCheck, Users, Copy, Check } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
@@ -21,7 +21,7 @@ const PAGE_SIZE = 10;
 const Avatar = ({ name }: { name: string }) => <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">{initials(name)}</span>;
 
 export default function EmployeesPage() {
-    const ask = useConfirm();
+  const ask = useConfirm();
   const [tab, setTab] = useState<"team" | "invites">("team");
   const [stats, setStats] = useState<TeamStats | null>(null);
   const [data, setData] = useState<Paged<Employee> | null>(null);
@@ -38,6 +38,8 @@ export default function EmployeesPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [resendLink, setResendLink] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const notify = useCallback((m: string) => { setNotice(m); setTimeout(() => setNotice(""), 3500); }, []);
   const reload = () => setRefresh((n) => n + 1);
@@ -46,8 +48,8 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     api<TeamStats>("/employees/stats").then(setStats).catch((e) => setError(e.message));
-    api<Invitation[]>("/employees/invitations").then(setInvites).catch(() => {});
-    api<StoreOption[]>("/stores").then(setStores).catch(() => {});
+    api<Invitation[]>("/employees/invitations").then(setInvites).catch(() => { });
+    api<StoreOption[]>("/stores").then(setStores).catch(() => { });
   }, [refresh]);
 
   useEffect(() => {
@@ -66,10 +68,24 @@ export default function EmployeesPage() {
 
   async function resendInvite(i: Invitation) {
     try {
-      const r = await api<{ delivery: string }>(`/employees/invitations/${i.id}/resend`, { method: "POST" });
-      notify(r.delivery === "sent" ? `Invitation re-sent to ${i.email}` : r.delivery === "console" ? "Email isn't set up. The link is in the server terminal." : "Couldn't send the email. Check the server terminal.");
+      const r = await api<{ delivery: string; inviteUrl: string; message: string }>(
+        `/employees/invitations/${i.id}/resend`,
+        { method: "POST" }
+      );
+
+      if (r.delivery === "sent") {
+        setResendLink("");
+        notify(`Invitation email sent to ${i.email}`);
+      } else {
+        setResendLink(r.inviteUrl);
+        setCopiedLink(false);
+        notify("Email could not be sent. You can copy the invitation link below.");
+      }
+
       reload();
-    } catch (e: any) { notify(e.message); }
+    } catch (e: any) {
+      notify(e.message);
+    }
   }
   const inviteActions = (i: Invitation) => (
     <div className="flex gap-1">
@@ -100,6 +116,47 @@ export default function EmployeesPage() {
         actions={<Button onClick={() => setInviteOpen(true)}><Plus className="h-4 w-4" /> Invite Employee</Button>} />
 
       {notice && <div className="fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">{notice}</div>}
+      {resendLink && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-medium text-amber-900">
+            Email could not be sent. Share this invitation link manually.
+          </p>
+
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              readOnly
+              value={resendLink}
+              className="min-w-0 flex-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs"
+            />
+
+            <Button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(resendLink);
+                  setCopiedLink(true);
+                } catch {
+                  notify("Could not copy the link. Please copy it manually.");
+                }
+              }}
+            >
+              {copiedLink ? (
+                <><Check className="mr-1 h-4 w-4" /> Copied</>
+              ) : (
+                <><Copy className="mr-1 h-4 w-4" /> Copy Link</>
+              )}
+            </Button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setResendLink("")}
+            className="mt-2 text-xs text-amber-800 underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       {stats && (

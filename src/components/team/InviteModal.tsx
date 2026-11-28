@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronDown, PartyPopper } from "lucide-react";
+import { ChevronDown, PartyPopper, Copy, Check } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -21,6 +21,8 @@ export function InviteModal({ open, onClose, onInvited }: { open: boolean; onClo
   const [saving, setSaving] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [delivery, setDelivery] = useState("sent");
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const roles = ASSIGNABLE_ROLES.filter((r) => r !== "ADMIN" || user?.role === "OWNER");
   const allowed = (p: string) => user?.role === "OWNER" || !!user?.permissions.includes(p);
@@ -40,13 +42,42 @@ export function InviteModal({ open, onClose, onInvited }: { open: boolean; onClo
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError(""); setSaving(true);
+    setError("");
+    setSaving(true);
+
     try {
-      const r = await api<{ delivery: string }>("/employees/invite", { method: "POST", body: JSON.stringify({ ...f, fullName: f.fullName || undefined, permissions: perms }) });
-      setDelivery(r.delivery); setSentTo(f.email); onInvited();
-    } catch (err: any) { setError(err.message); } finally { setSaving(false); }
+      const r = await api<{ delivery: string; inviteUrl: string }>(
+        "/employees/invite",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            ...f,
+            fullName: f.fullName || undefined,
+            permissions: perms,
+          }),
+        }
+      );
+
+      setDelivery(r.delivery);
+      setInviteUrl(r.inviteUrl);
+      setCopied(false);
+      setSentTo(f.email);
+      onInvited();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
+  async function copyInviteLink() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+    } catch {
+      setError("Could not copy the link. Please copy it manually.");
+    }
+  }
   if (sentTo)
     return (
       <Modal open={open} onClose={onClose} title="Invitation Sent" footer={<Button onClick={onClose}>Done</Button>}>
@@ -61,8 +92,36 @@ export function InviteModal({ open, onClose, onInvited }: { open: boolean; onClo
           ) : (
             <p className="mx-auto mt-4 max-w-sm rounded-lg bg-red-50 p-3 text-xs text-red-700">The invitation was created, but the email couldn&apos;t be sent. Open <b>Pending Invitations</b> and use Resend to try again.</p>
           )}
+
+          {inviteUrl && (
+            <div className="mx-auto mt-4 max-w-sm text-left">
+              <label className="mb-2 block text-xs font-medium text-slate-700">
+                Employee invitation link
+              </label>
+
+              <div className="flex gap-2">
+                <input
+                  readOnly
+                  value={inviteUrl}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+                />
+
+                <Button type="button" onClick={copyInviteLink}>
+                  {copied ? (
+                    <><Check className="mr-1 h-4 w-4" /> Copied</>
+                  ) : (
+                    <><Copy className="mr-1 h-4 w-4" /> Copy</>
+                  )}
+                </Button>
+              </div>
+
+              <p className="mt-2 text-xs text-slate-500">
+                This link expires after 7 days. Share it privately with the employee.
+              </p>
+            </div>
+          )}
         </div>
-      </Modal>
+      </Modal >
     );
 
   return (
