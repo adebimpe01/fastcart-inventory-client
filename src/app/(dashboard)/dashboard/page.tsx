@@ -57,7 +57,13 @@ export default function DashboardPage() {
     { done: d.setup.team, text: "Invite your team", href: "/employees" },
     { done: d.setup.sale, text: "Make your first sale", href: "/pos" },
   ] : [];
-  const showSetup = steps.length > 0 && steps.some((s) => !s.done);
+  const completedSteps = steps.filter((s) => s.done).length;
+  const remainingSteps = steps.filter((s) => !s.done);
+  const progress = steps.length
+    ? Math.round((completedSteps / steps.length) * 100)
+    : 0;
+
+  const showSetup = remainingSteps.length > 0;
 
   return (
     <div className="space-y-6">
@@ -73,11 +79,40 @@ export default function DashboardPage() {
 
       {showSetup && (
         <Card title="Get started with FastCart">
+          <div className="mb-4">
+            <div className="mb-2 flex items-center justify-between text-sm">
+              <span className="font-medium text-slate-700">Setup progress</span>
+              <span className="text-slate-500">
+                {completedSteps} of {steps.length} completed ({progress}%)
+              </span>
+            </div>
+
+            <div
+              className="h-2 overflow-hidden rounded-full bg-slate-100"
+              role="progressbar"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Setup progress"
+            >
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map((s) => (
-              <li key={s.text}><Link href={s.href} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
-                {s.done ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" /> : <Circle className="h-5 w-5 shrink-0 text-slate-300" />}
-                <span className={s.done ? "text-slate-400 line-through" : "font-medium text-slate-800"}>{s.text}</span></Link></li>
+            {remainingSteps.map((s) => (
+              <li key={s.text}>
+                <Link
+                  href={s.href}
+                  className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  <Circle className="h-5 w-5 shrink-0 text-slate-300" />
+                  <span>{s.text}</span>
+                </Link>
+              </li>
             ))}
           </ul>
         </Card>

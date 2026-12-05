@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { api } from "@/lib/api";
 import { Category, Product } from "@/lib/inventory";
+
 
 const empty = { name: "", categoryId: "", newCategory: "", price: "", costPrice: "", barcode: "", sku: "", reorderLevel: "10", expiryDate: "", initialStock: "0" };
 
@@ -15,6 +16,8 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
   const [cats, setCats] = useState<Category[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState("");
   const editing = !!product;
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<any>) => setF((s) => ({ ...s, [k]: e.target.value }));
 
@@ -27,12 +30,19 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
       sku: product.sku ?? "", reorderLevel: String(product.reorderLevel),
       expiryDate: product.expiryDate ? product.expiryDate.slice(0, 10) : "", initialStock: "0",
     } : empty);
-    api<Category[]>("/categories").then(setCats).catch(() => {});
+    api<Category[]>("/categories").then(setCats).catch(() => { });
   }, [open, product]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setNameError("");
+
+    if (!f.name.trim()) {
+      setNameError("Product name is required.");
+      nameInputRef.current?.focus();
+      return;
+    }
     if (f.categoryId === "__new" && !f.newCategory.trim()) return setError("Enter a name for the new category");
     setSaving(true);
     try {
@@ -63,7 +73,26 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
       </>}>
       <form id="product-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">{error}</div>}
-        <div className="sm:col-span-2"><Field label="Product Name" required><Input required value={f.name} onChange={set("name")} placeholder="e.g. Indomie Noodles" /></Field></div>
+        <div className="sm:col-span-2">
+          <Field label="Product Name" required>
+            <Input
+              ref={nameInputRef}
+              value={f.name}
+              onChange={(e) => {
+                setF((s) => ({ ...s, name: e.target.value }));
+                if (e.target.value.trim()) setNameError("");
+              }}
+              placeholder="e.g. Indomie Noodles"
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? "product-name-error" : undefined}
+            />
+            {nameError && (
+              <p id="product-name-error" className="mt-1 text-sm text-red-600">
+                {nameError}
+              </p>
+            )}
+          </Field>
+        </div>
         <div className="space-y-2">
           <Field label="Category">
             <Select value={f.categoryId} onChange={set("categoryId")}>
@@ -72,7 +101,17 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
               <option value="__new">+ New category…</option>
             </Select>
           </Field>
-          {f.categoryId === "__new" && <Input autoFocus value={f.newCategory} onChange={set("newCategory")} placeholder="New category name (e.g. Drinks)" />}
+          {f.categoryId === "__new" && (
+            <Field label="New Category Name" required>
+              <Input
+                autoFocus
+                value={f.newCategory}
+                onChange={set("newCategory")}
+                placeholder="e.g. Drinks"
+                aria-label="New Category Name"
+              />
+            </Field>
+          )}
         </div>
         <Field label="Barcode">
           {/* A USB scanner types the code here and presses Enter, so Enter must not submit the form. */}

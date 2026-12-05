@@ -47,12 +47,22 @@ export default function InventoryPage() {
   const [poProduct, setPoProduct] = useState<Product | null>(null);
   const [notice, setNotice] = useState("");
 
+
+  useEffect(() => {
+    const initialSearch = new URLSearchParams(window.location.search).get("search");
+
+    if (initialSearch) {
+      setSearch(initialSearch);
+    }
+  }, []);
+
+
   const notify = useCallback((m: string) => { setNotice(m); setTimeout(() => setNotice(""), 3500); }, []);
   const reload = () => setRefresh((n) => n + 1);
 
   useEffect(() => { const t = setTimeout(() => { setDebounced(search.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [search]);
 
-  useEffect(() => { api<Stats>("/products/stats").then(setStats).catch(() => {}); api<Category[]>("/categories").then(setCats).catch(() => {}); }, [refresh]);
+  useEffect(() => { api<Stats>("/products/stats").then(setStats).catch(() => { }); api<Category[]>("/categories").then(setCats).catch(() => { }); }, [refresh]);
 
   useEffect(() => {
     if (showCategories) return;
@@ -80,20 +90,24 @@ export default function InventoryPage() {
   const openEdit = (p: Product | null) => { setEditing(p); setFormOpen(true); };
 
   const columns: Column<Product>[] = [
-    { key: "name", header: "Product", render: (p) => (
-      <div className="flex items-center gap-3"><Avatar name={p.name} />
-        <div className="min-w-0"><p className="truncate font-medium text-slate-900">{p.name}</p>
-          {(p.barcode || p.sku) && <p className="truncate text-xs text-slate-500">{p.barcode ?? p.sku}</p>}</div></div>) },
+    {
+      key: "name", header: "Product", render: (p) => (
+        <div className="flex items-center gap-3"><Avatar name={p.name} />
+          <div className="min-w-0"><p className="truncate font-medium text-slate-900">{p.name}</p>
+            {(p.barcode || p.sku) && <p className="truncate text-xs text-slate-500">{p.barcode ?? p.sku}</p>}</div></div>)
+    },
     { key: "cat", header: "Category", render: (p) => <span className="text-slate-600">{p.category?.name ?? "—"}</span> },
     { key: "price", header: "Price", render: (p) => <span className="font-medium">{naira(p.price)}</span> },
     { key: "qty", header: "Stock", render: (p) => <span className={cn("font-medium", p.status !== "in" && (p.status === "out" ? "text-red-600" : "text-amber-600"))}>{p.quantity}</span> },
     { key: "status", header: "Status", render: (p) => <StockBadge p={p} /> },
     { key: "expiry", header: "Expiry", render: (p) => <ExpiryBadge p={p} /> },
-    { key: "actions", header: "Actions", className: "w-28", render: (p) => (
-      <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-        {can(user, "inventory.update") && <button aria-label="Edit" onClick={() => openEdit(p)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>}
-        {can(user, "purchaseOrders.create") && <button aria-label="Order stock" onClick={() => openOrder(p)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Truck className="h-4 w-4" /></button>}
-      </div>) },
+    {
+      key: "actions", header: "Actions", className: "w-28", render: (p) => (
+        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+          {can(user, "inventory.update") && <button aria-label="Edit" onClick={() => openEdit(p)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>}
+          {can(user, "purchaseOrders.create") && <button aria-label="Order stock" onClick={() => openOrder(p)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Truck className="h-4 w-4" /></button>}
+        </div>)
+    },
   ];
 
   const tabs = [["all", "All Products"], ["low", "Low Stock"], ["out", "Out of Stock"], ["categories", "Categories"]];

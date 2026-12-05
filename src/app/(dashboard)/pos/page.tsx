@@ -37,14 +37,23 @@ export default function PosPage() {
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [recentOpen, setRecentOpen] = useState(false);
+  const [initialSaleId, setInitialSaleId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
 
   const notify = useCallback((m: string) => { setNotice(m); setTimeout(() => setNotice(""), 2500); }, []);
+  useEffect(() => {
+    const saleId = new URLSearchParams(window.location.search).get("saleId");
+
+    if (saleId) {
+      setInitialSaleId(saleId);
+      setRecentOpen(true);
+    }
+  }, []);
 
   useEffect(() => { const t = setTimeout(() => setDebounced(search.trim()), 250); return () => clearTimeout(t); }, [search]);
-  useEffect(() => { api<Category[]>("/categories").then(setCats).catch(() => {}); }, []);
+  useEffect(() => { api<Category[]>("/categories").then(setCats).catch(() => { }); }, []);
   useEffect(() => {
     const q = new URLSearchParams();
     if (debounced) q.set("search", debounced);
@@ -95,10 +104,12 @@ export default function PosPage() {
   async function charge() {
     setError(""); setSaving(true);
     try {
-      const r = await api<ReceiptData>("/sales", { method: "POST", body: JSON.stringify({
-        items: cart.map((l) => ({ productId: l.product.id, quantity: l.qty })),
-        customerId: customer?.id ?? null, discount: disc, paymentMethod: payment,
-      }) });
+      const r = await api<ReceiptData>("/sales", {
+        method: "POST", body: JSON.stringify({
+          items: cart.map((l) => ({ productId: l.product.id, quantity: l.qty })),
+          customerId: customer?.id ?? null, discount: disc, paymentMethod: payment,
+        })
+      });
       setReceipt(r); setCart([]); setCustomer(null); setCustQuery(""); setDiscount(""); setTendered(""); setCartOpen(false); setRefresh((n) => n + 1);
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
@@ -227,7 +238,15 @@ export default function PosPage() {
       </div>
 
       <ReceiptModal receipt={receipt} onClose={() => { setReceipt(null); searchRef.current?.focus(); }} />
-      <RecentSalesModal open={recentOpen} onClose={() => setRecentOpen(false)} />
+      <RecentSalesModal
+        open={recentOpen}
+        initialSaleId={initialSaleId}
+        onClose={() => {
+          setRecentOpen(false);
+          setInitialSaleId(null);
+          window.history.replaceState(null, "", "/pos");
+        }}
+      />
     </div>
   );
 }

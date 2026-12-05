@@ -34,6 +34,14 @@ export default function CustomersPage() {
   const [editing, setEditing] = useState<{ id: string; fullName: string; phone: string | null; email: string | null } | null>(null);
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    const initialSearch = new URLSearchParams(window.location.search).get("search");
+
+    if (initialSearch) {
+      setSearch(initialSearch);
+    }
+  }, []);
+
   const notify = useCallback((m: string) => { setNotice(m); setTimeout(() => setNotice(""), 3500); }, []);
   const reload = () => setRefresh((n) => n + 1);
 

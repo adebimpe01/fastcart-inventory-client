@@ -1,48 +1,345 @@
+
 "use client";
-import { useState } from "react";
-import { Bell, LogOut, Menu, Search } from "lucide-react";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, LogOut, Menu, Search, Package, Users, Receipt, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { naira } from "@/lib/format";
+
+interface SearchProduct {
+  id: string;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+}
+
+interface SearchCustomer {
+  id: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+}
+
+interface SearchSale {
+  id: string;
+  receiptNo: string | null;
+  total: number;
+  paymentMethod: string;
+  createdAt: string;
+  customer: { fullName: string } | null;
+  cashier: { fullName: string } | null;
+}
+
+interface SearchResponse {
+  products: SearchProduct[];
+  customers: SearchCustomer[];
+  sales: SearchSale[];
+}
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth();
+  const router = useRouter();
+
   const [open, setOpen] = useState(false);
-  const initials = user?.fullName.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResponse>({
+    products: [],
+    customers: [],
+    sales: [],
+  });
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [showResults, setShowResults] = useState(false);
+
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  const initials = user?.fullName
+    .split(" ")
+    .map((s) => s[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  // Search automatically after the user pauses typing.
+  useEffect(() => {
+    const q = query.trim();
+
+    if (q.length < 2) {
+      setResults({ products: [], customers: [], sales: [] });
+      setSearching(false);
+      setSearchError("");
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      setSearchError("");
+
+      try {
+        const data = await api<SearchResponse>(
+          `/search?q=${encodeURIComponent(q)}`
+        );
+
+        if (!cancelled) {
+          setResults(data);
+          setShowResults(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSearchError(
+            error instanceof Error ? error.message : "Search failed."
+          );
+          setResults({ products: [], customers: [], sales: [] });
+        }
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  // Close the search dropdown when clicking outside it.
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        searchRef.current &&
+        !searchRef.current.contains(event.target as Node)
+      ) {
+        setShowResults(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  function selectResult(path: string) {
+    setShowResults(false);
+    setQuery("");
+    router.push(path);
+  }
+
+  const hasResults =
+    results.products.length > 0 ||
+    results.customers.length > 0 ||
+    results.sales.length > 0;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6">
-      <button onClick={onMenu} aria-label="Open menu" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu className="h-6 w-6" /></button>
-
-      <div className="relative hidden max-w-xl flex-1 sm:block">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input placeholder="Search products, orders, or customers…"
-          className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
-      </div>
-      <div className="flex-1 sm:hidden" />
-
-      <button aria-label="Notifications" className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100">
-        <Bell className="h-5 w-5" />
-        <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
+      <button
+        onClick={onMenu}
+        aria-label="Open menu"
+        className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+      >
+        <Menu className="h-6 w-6" />
       </button>
 
-      <div className="relative">
-        <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-slate-100">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">{initials}</span>
-          <span className="hidden text-left leading-tight sm:block">
-            <span className="block text-sm font-semibold text-slate-900">{user?.fullName}</span>
-            <span className="block text-xs capitalize text-slate-500">{user?.role.replace("_", " ").toLowerCase()}</span>
-          </span>
-        </button>
-        {open && (
-          <>
-            <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-            <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-              <div className="px-3 py-2 text-xs text-slate-500">{user?.business.name}<br />{user?.email}</div>
-              <button onClick={logout} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50">
-                <LogOut className="h-4 w-4" /> Logout
-              </button>
-            </div>
-          </>
+      {/* Global Search */}
+      <div ref={searchRef} className="relative hidden w-full max-w-xl flex-1 sm:block">
+        <Search className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setShowResults(true);
+          }}
+          onFocus={() => {
+            if (query.trim().length >= 2) setShowResults(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setShowResults(false);
+          }}
+          aria-label="Search products, customers and sales"
+          aria-expanded={showResults}
+          placeholder="Search products, orders, or customers..."
+          className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-9 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+        />
+
+        {query && (
+          <button
+            onClick={() => {
+              setQuery("");
+              setShowResults(false);
+            }}
+            aria-label="Clear search"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
         )}
+
+        {showResults && query.trim().length >= 2 && (
+          <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+            {searching && (
+              <p className="px-3 py-4 text-center text-sm text-slate-500">
+                Searching...
+              </p>
+            )}
+
+            {!searching && searchError && (
+              <p className="px-3 py-4 text-center text-sm text-red-600">
+                {searchError}
+              </p>
+            )}
+
+            {!searching && !searchError && !hasResults && (
+              <p className="px-3 py-4 text-center text-sm text-slate-500">
+                No results found for "{query.trim()}".
+              </p>
+            )}
+
+            {!searching && hasResults && (
+              <>
+                {results.products.length > 0 && (
+                  <div className="mb-2">
+                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Products
+                    </p>
+                    {results.products.map((product) => (
+                      <button
+                        key={product.id}
+                        onClick={() =>
+                          selectResult(
+                            `/inventory?search=${encodeURIComponent(product.name)}`
+                          )
+                        }
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50"
+                      >
+                        <Package className="h-4 w-4 shrink-0 text-brand-600" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-800">
+                            {product.name}
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {product.sku || product.barcode || "Product"}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {results.customers.length > 0 && (
+                  <div className="mb-2">
+                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Customers
+                    </p>
+                    {results.customers.map((customer) => (
+                      <button
+                        key={customer.id}
+                        onClick={() =>
+                          selectResult(
+                            `/customers?search=${encodeURIComponent(customer.fullName)}`
+                          )
+                        }
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50"
+                      >
+                        <Users className="h-4 w-4 shrink-0 text-brand-600" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-800">
+                            {customer.fullName}
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {customer.phone || customer.email || "Customer"}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {results.sales.length > 0 && (
+                  <div>
+                    <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      Sales
+                    </p>
+                    {results.sales.map((sale) => (
+                      <button
+                        key={sale.id}
+                        onClick={() =>
+                          selectResult(`/pos?saleId=${encodeURIComponent(sale.id)}`)
+                        }
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50"
+                      >
+                        <Receipt className="h-4 w-4 shrink-0 text-brand-600" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-800">
+                            {sale.receiptNo || "Sale"} · {naira(sale.total)}
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {sale.customer?.fullName || "Walk-in customer"}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 sm:hidden" />
+
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <button
+          aria-label="Notifications"
+          className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+        >
+          <Bell className="h-5 w-5" />
+          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
+        </button>
+
+        <div className="relative">
+          <button
+            onClick={() => setOpen((o) => !o)}
+            className="flex items-center gap-3 rounded-lg p-1.5 hover:bg-slate-100"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">
+              {initials}
+            </span>
+            <span className="hidden text-left leading-tight sm:block">
+              <span className="block text-sm font-semibold text-slate-900">
+                {user?.fullName}
+              </span>
+              <span className="block text-xs capitalize text-slate-500">
+                {user?.role.replace("_", " ").toLowerCase()}
+              </span>
+            </span>
+          </button>
+
+          {open && (
+            <>
+              <div
+                className="fixed inset-0 z-10"
+                onClick={() => setOpen(false)}
+              />
+              <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                <div className="px-3 py-2 text-xs text-slate-500">
+                  {user?.business.name}
+                  <br />
+                  {user?.email}
+                </div>
+                <button
+                  onClick={logout}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                >
+                  <LogOut className="h-4 w-4" /> Logout
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );
