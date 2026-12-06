@@ -11,7 +11,7 @@ import { fmtDate } from "@/lib/inventory";
 
 interface Plan { key: "BASIC" | "PRO" | "ENTERPRISE"; name: string; price: number; maxStores: number | null; popular?: boolean; features: string[] }
 interface Data {
-  plan: Plan["key"]; planExpiresAt: string | null; storesUsed: number; testMode: boolean; plans: Plan[];
+  plan: Plan["key"]; planExpiresAt: string | null; storesUsed: number; testMode: boolean; onlinePayments?: boolean; plans: Plan[];
   history: { id: string; createdAt: string; from?: string; to?: string }[];
 }
 const ORDER = ["BASIC", "PRO", "ENTERPRISE"];
@@ -26,19 +26,44 @@ export default function SubscriptionsPage() {
 
   const notify = useCallback((m: string) => { setNotice(m); setTimeout(() => setNotice(""), 3500); }, []);
   const load = useCallback(() => { api<Data>("/subscriptions").then((d) => { setData(d); setError(""); }).catch((e) => setError(e.message)); }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") ?? params.get("trxref");
+    if (reference) {
+      api("/subscriptions/verify", { method: "POST", body: JSON.stringify({ reference }) })
+        .then(() => { notify("Payment verified and plan updated!"); load(); })
+        .catch((e: any) => { notify(e.message); load(); })
+        .finally(() => window.history.replaceState(null, "", "/subscriptions"));
+    } else {
+      load();
+    }
+  }, [load, notify]);
 
   async function choose(p: Plan) {
     if (!data) return;
     const up = ORDER.indexOf(p.key) > ORDER.indexOf(data.plan);
     const ok = await ask({
       title: `${up ? "Upgrade" : "Switch"} to ${p.name}?`,
-      message: data.testMode ? `Test mode: no payment will be taken. Your plan changes to ${p.name} (${naira(p.price)}/month) right away.` : `Your plan will change to ${p.name} at ${naira(p.price)} per month.`,
+      message: data.testMode
+        ? `Test mode: no payment will be taken. Your plan changes to ${p.name} (${naira(p.price)}/month) right away.`
+        : `You'll be redirected to Paystack to complete payment for ${p.name} (${naira(p.price)}/month).`,
       confirmLabel: up ? "Upgrade plan" : "Switch plan", tone: "primary",
     });
     if (!ok) return;
     setBusy(p.key);
-    try { await api("/subscriptions/change", { method: "POST", body: JSON.stringify({ plan: p.key }) }); notify(`You're now on the ${p.name} plan`); load(); }
+    try {
+      if (data.testMode) {
+        await api("/subscriptions/change", { method: "POST", body: JSON.stringify({ plan: p.key }) });
+        notify(`You're now on the ${p.name} plan`);
+        load();
+      } else {
+        const res = await api<{ authorizationUrl: string }>("/subscriptions/checkout", {
+          method: "POST",
+          body: JSON.stringify({ plan: p.key }),
+        });
+        window.location.href = res.authorizationUrl;
+      }
+    }
     catch (e: any) { notify(e.message); } finally { setBusy(""); }
   }
 
@@ -53,7 +78,7 @@ export default function SubscriptionsPage() {
         <div className="space-y-6">
           {data.testMode ? (
             <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"><FlaskConical className="mt-0.5 h-5 w-5 shrink-0" /><span><b>Test mode.</b> Plan changes are free and instant while you build. Real payments get connected before you launch.</span></div>
-          ) : (
+          ) : data.onlinePayments ? null : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Online payments aren't enabled yet, so plan changes are turned off.</div>
           )}
 
@@ -80,7 +105,7 @@ export default function SubscriptionsPage() {
                     {p.features.map((f) => <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-500" />{f}</li>)}
                   </ul>
                   {isCurrent ? <Button variant="secondary" disabled>Current plan</Button>
-                    : <Button variant={up ? "primary" : "secondary"} disabled={!data.testMode} loading={busy === p.key} onClick={() => choose(p)}>{up ? `Upgrade to ${p.name}` : `Switch to ${p.name}`}</Button>}
+                    : <Button variant={up ? "primary" : "secondary"} disabled={!data.testMode && !data.onlinePayments} loading={busy === p.key} onClick={() => choose(p)}>{up ? `Upgrade to ${p.name}` : `Switch to ${p.name}`}</Button>}
                 </section>
               );
             })}

@@ -3,10 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, Search, Package, Users, Receipt, X } from "lucide-react";
+import { Bell, LogOut, Menu, Search, Package, Store as StoreIcon, Users, Receipt, X } from "lucide-react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/lib/api";
-import { naira } from "@/lib/format";
+import { api, getActiveStoreId, setActiveStoreId } from "@/lib/api";
+import { cn, naira } from "@/lib/format";
 
 interface SearchProduct {
   id: string;
@@ -38,11 +39,32 @@ interface SearchResponse {
   sales: SearchSale[];
 }
 
+interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  href: string;
+  severity: "red" | "amber" | "blue";
+}
+
+interface StoreOption {
+  id: string;
+  name: string;
+  isMain: boolean;
+  active: boolean;
+}
+
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState<AppNotification[]>([]);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const [stores, setStores] = useState<StoreOption[]>([]);
+  const [activeStore, setActiveStore] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResponse>({
     products: [],
@@ -54,6 +76,34 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const [showResults, setShowResults] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("fc_read_notifs") ?? "[]");
+      if (Array.isArray(saved)) setReadIds(saved);
+    } catch { }
+    setActiveStore(getActiveStoreId());
+    api<{ count: number; items: AppNotification[] }>("/notifications")
+      .then((r) => setNotifs(r.items))
+      .catch(() => { });
+    if (user && !user.storeId) {
+      api<StoreOption[]>("/stores")
+        .then((list) => setStores(list.filter((s) => s.active)))
+        .catch(() => { });
+    }
+  }, [user]);
+
+  const unreadCount = notifs.filter((n) => !readIds.includes(n.id)).length;
+  function markAllRead() {
+    const ids = notifs.map((n) => n.id);
+    setReadIds(ids);
+    localStorage.setItem("fc_read_notifs", JSON.stringify(ids));
+  }
+  function switchStore(id: string) {
+    setActiveStoreId(id);
+    setActiveStore(id);
+    window.location.reload();
+  }
 
   const initials = user?.fullName
     .split(" ")
@@ -292,13 +342,76 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       <div className="flex-1 sm:hidden" />
 
       <div className="ml-auto flex shrink-0 items-center gap-3">
-        <button
-          aria-label="Notifications"
-          className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+        {!user?.storeId && stores.length > 1 && (
+          <div className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 sm:flex">
+            <StoreIcon className="h-4 w-4 shrink-0 text-slate-500" />
+            <select
+              aria-label="Active branch"
+              value={activeStore}
+              onChange={(e) => switchStore(e.target.value)}
+              className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none"
+            >
+              <option value="">Main Store</option>
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div className="relative">
+          <button
+            onClick={() => setNotifOpen((o) => !o)}
+            aria-label="Notifications"
+            className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="absolute right-1 top-1 grid h-4 min-w-[1rem] place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {notifOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setNotifOpen(false)} />
+              <div className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                  <span className="text-sm font-semibold text-slate-900">Notifications</span>
+                  {notifs.length > 0 && (
+                    <button onClick={markAllRead} className="text-xs font-medium text-brand-600 hover:underline">
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                  {notifs.length === 0 ? (
+                    <p className="px-4 py-6 text-center text-sm text-slate-500">All caught up! No alerts.</p>
+                  ) : (
+                    notifs.map((n) => {
+                      const unread = !readIds.includes(n.id);
+                      return (
+                        <Link
+                          key={n.id}
+                          href={n.href}
+                          onClick={() => setNotifOpen(false)}
+                          className={cn("block px-4 py-3 hover:bg-slate-50", unread && "bg-blue-50/40")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className={cn("h-2 w-2 shrink-0 rounded-full", n.severity === "red" ? "bg-red-500" : n.severity === "amber" ? "bg-amber-500" : "bg-blue-500")} />
+                            <p className="truncate text-sm font-medium text-slate-900">{n.title}</p>
+                          </div>
+                          <p className="mt-0.5 pl-4 text-xs text-slate-500">{n.detail}</p>
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
 
         <div className="relative">
           <button

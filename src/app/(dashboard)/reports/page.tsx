@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, Boxes, PackageX, Percent, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, Boxes, Download, PackageX, Percent, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
 import { api } from "@/lib/api";
+import { downloadCsv } from "@/lib/csv";
 import { cn, naira } from "@/lib/format";
 import { fmtDate } from "@/lib/inventory";
 
@@ -33,21 +35,75 @@ export default function ReportsPage() {
   const [range, setRange] = useState("30d");
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
-  useEffect(() => { setData(null); api<Summary>(`/reports/summary?range=${range}`).then((r) => { setData(r); setError(""); }).catch((e) => setError(e.message)); }, [range]);
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    setError("");
+    api<Summary>(`/reports/summary?range=${range}`)
+      .then((r) => { if (!cancelled) { setData(r); setError(""); } })
+      .catch((e) => { if (!cancelled) setError(e.message || "Unable to load reports right now. Please try again."); });
+    return () => { cancelled = true; };
+  }, [range, retryKey]);
 
   const maxCat = Math.max(1, ...(data?.sales.byCategory.map((c) => c.revenue) ?? [1]));
   const maxTop = Math.max(1, ...(data?.topProducts.map((p) => p.revenue) ?? [1]));
 
+  function exportCsv() {
+    if (!data) return;
+    if (tab === "sales") {
+      downloadCsv(`fastcart-sales-${range}.csv`, ["Date", "Orders", "Revenue"], data.sales.daily.map((d) => [d.date, d.orders, d.revenue]));
+    } else if (tab === "inventory") {
+      downloadCsv(
+        "fastcart-inventory-expiring.csv",
+        ["Product", "Quantity", "Expiry Date", "Days To Expiry"],
+        data.inventory.expiring.map((p) => [p.name, p.quantity, p.expiryDate.slice(0, 10), p.daysToExpiry])
+      );
+    } else if (tab === "profit") {
+      downloadCsv(
+        `fastcart-profit-loss-${range}.csv`,
+        ["Metric", "Amount"],
+        [
+          ["Gross Sales", data.profit.grossSales],
+          ["Discounts", -data.profit.discounts],
+          ["Net Revenue", data.profit.netRevenue],
+          ["Cost of Goods Sold", -data.profit.cogs],
+          ["Gross Profit", data.profit.grossProfit],
+          ["Profit Margin (%)", data.profit.margin],
+        ]
+      );
+    } else {
+      downloadCsv(`fastcart-top-products-${range}.csv`, ["Rank", "Product", "Quantity Sold", "Revenue"], data.topProducts.map((p, i) => [i + 1, p.name, p.qty, p.revenue]));
+    }
+  }
+
   return (
     <>
       <PageHeader title="Reports" subtitle="View insights and analytics"
-        actions={tab !== "inventory" ? (
-          <div className="w-44"><Select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Date range">
-            <option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option>
-          </Select></div>) : undefined} />
+        actions={
+          <div className="flex items-center gap-2">
+            {tab !== "inventory" && (
+              <div className="w-40"><Select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Date range">
+                <option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="month">This month</option>
+              </Select></div>
+            )}
+            {data && (
+              <Button variant="secondary" onClick={exportCsv}>
+                <Download className="h-4 w-4" /> Export CSV
+              </Button>
+            )}
+          </div>
+        } />
 
-      {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{error}</span>
+          <button type="button" onClick={() => setRetryKey((k) => k + 1)} className="shrink-0 rounded-md bg-white px-3 py-1.5 text-xs font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-50">
+            Retry
+          </button>
+        </div>
+      )}
       <div className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
         {TABS.map(([k, label]) => <button key={k} onClick={() => setTab(k)} className={cn("whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium", tab === k ? "border-brand-600 text-brand-600" : "border-transparent text-slate-500 hover:text-slate-800")}>{label}</button>)}
       </div>
@@ -69,7 +125,7 @@ export default function ReportsPage() {
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="date" tickFormatter={shortDay} tickLine={false} axisLine={false} fontSize={12} minTickGap={24} />
                     <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : String(v))} />
-                    <Tooltip labelFormatter={(l) => shortDay(String(l))} formatter={(v: number) => [naira(v), "Sales"]} />
+                    <Tooltip labelFormatter={(l) => shortDay(String(l))} formatter={(v) => [naira(Number(v ?? 0)), "Sales"]} />
                     <Area type="monotone" dataKey="revenue" stroke="#2563eb" strokeWidth={2.5} fill="url(#rg)" />
                   </AreaChart></ResponsiveContainer></div>)}
             </Card>

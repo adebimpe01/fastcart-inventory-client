@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -19,6 +20,11 @@ export function Receipt({ r }: { r: ReceiptData }) {
           <p className="mt-1">{r.store}</p>
         </div>
         <div className="my-2 border-t border-dashed border-slate-400" />
+        {r.status === "REFUNDED" && (
+          <div className="mb-2 rounded border border-red-300 bg-red-50 py-1 text-center font-bold uppercase text-red-700">
+            REFUNDED{r.refundReason ? ` · ${r.refundReason}` : ""}
+          </div>
+        )}
         <p>Receipt: {r.receiptNo ?? "—"}</p>
         <p>{fmtDateTime(r.createdAt)}</p>
         <p>Cashier: {r.cashier}</p>
@@ -43,9 +49,25 @@ export function Receipt({ r }: { r: ReceiptData }) {
 }
 
 export function ReceiptModal({ receipt, onClose, doneLabel = "New Sale" }: { receipt: ReceiptData | null; onClose: () => void; doneLabel?: string }) {
+  const [printError, setPrintError] = useState("");
+
+  function handlePrint() {
+    setPrintError("");
+    if (typeof window === "undefined" || typeof window.print !== "function") {
+      setPrintError("Printing is not supported in this browser.");
+      return;
+    }
+    try {
+      window.print();
+    } catch {
+      setPrintError("Could not open print preview. Try using your browser's Print menu (Ctrl+P).");
+    }
+  }
+
   return (
-    <Modal open={!!receipt} onClose={onClose} title="Sale complete"
-      footer={<><Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print receipt</Button><Button onClick={onClose}>{doneLabel}</Button></>}>
+    <Modal open={!!receipt} onClose={() => { setPrintError(""); onClose(); }} title="Sale complete"
+      footer={<><Button variant="secondary" onClick={handlePrint}><Printer className="h-4 w-4" /> Print receipt</Button><Button onClick={() => { setPrintError(""); onClose(); }}>{doneLabel}</Button></>}>
+      {printError && <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{printError}</div>}
       {receipt && <Receipt r={receipt} />}
     </Modal>
   );

@@ -17,13 +17,20 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const newCatInputRef = useRef<HTMLInputElement>(null);
+  const priceInputRef = useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = useState("");
+  const [newCatError, setNewCatError] = useState("");
+  const [priceError, setPriceError] = useState("");
   const editing = !!product;
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<any>) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   useEffect(() => {
     if (!open) return;
     setError("");
+    setNameError("");
+    setNewCatError("");
+    setPriceError("");
     setF(product ? {
       name: product.name, categoryId: product.category?.id ?? "", newCategory: "", price: String(product.price),
       costPrice: product.costPrice != null ? String(product.costPrice) : "", barcode: product.barcode ?? "",
@@ -37,13 +44,25 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
     e.preventDefault();
     setError("");
     setNameError("");
+    setNewCatError("");
+    setPriceError("");
 
     if (!f.name.trim()) {
       setNameError("Product name is required.");
       nameInputRef.current?.focus();
       return;
     }
-    if (f.categoryId === "__new" && !f.newCategory.trim()) return setError("Enter a name for the new category");
+    if (f.categoryId === "__new" && !f.newCategory.trim()) {
+      setNewCatError("Enter a name for the new category.");
+      newCatInputRef.current?.focus();
+      return;
+    }
+    const priceNum = Number(f.price);
+    if (f.price.trim() === "" || Number.isNaN(priceNum) || priceNum < 0) {
+      setPriceError("Enter a valid selling price.");
+      priceInputRef.current?.focus();
+      return;
+    }
     setSaving(true);
     try {
       let categoryId: string | null = f.categoryId || null;
@@ -71,7 +90,7 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
         <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
         <Button type="submit" form="product-form" loading={saving}>{editing ? "Save Changes" : "Add Product"}</Button>
       </>}>
-      <form id="product-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="product-form" noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">{error}</div>}
         <div className="sm:col-span-2">
           <Field label="Product Name" required>
@@ -102,13 +121,18 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
             </Select>
           </Field>
           {f.categoryId === "__new" && (
-            <Field label="New Category Name" required>
+            <Field label="New Category Name" required error={newCatError}>
               <Input
+                ref={newCatInputRef}
                 autoFocus
                 value={f.newCategory}
-                onChange={set("newCategory")}
-                placeholder="e.g. Drinks"
+                onChange={(e) => {
+                  setF((s) => ({ ...s, newCategory: e.target.value }));
+                  if (e.target.value.trim()) setNewCatError("");
+                }}
+                placeholder="New category name"
                 aria-label="New Category Name"
+                aria-invalid={!!newCatError}
               />
             </Field>
           )}
@@ -118,7 +142,20 @@ export function ProductFormModal({ open, product, onClose, onSaved }: {
           <Input name="barcode" value={f.barcode} onChange={set("barcode")} placeholder="Scan or type barcode"
             onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
         </Field>
-        <Field label="Selling Price (₦)" required><Input required type="number" min="0" step="any" value={f.price} onChange={set("price")} /></Field>
+        <Field label="Selling Price (₦)" required error={priceError}>
+          <Input
+            ref={priceInputRef}
+            type="number"
+            min="0"
+            step="any"
+            value={f.price}
+            onChange={(e) => {
+              setF((s) => ({ ...s, price: e.target.value }));
+              if (e.target.value.trim() !== "" && Number(e.target.value) >= 0) setPriceError("");
+            }}
+            aria-invalid={!!priceError}
+          />
+        </Field>
         <Field label="Cost Price (₦)"><Input type="number" min="0" step="any" value={f.costPrice} onChange={set("costPrice")} /></Field>
         {!editing && <Field label="Opening Stock"><Input type="number" min="0" value={f.initialStock} onChange={set("initialStock")} /></Field>}
         <Field label="Low-stock Alert Level"><Input type="number" min="0" value={f.reorderLevel} onChange={set("reorderLevel")} /></Field>

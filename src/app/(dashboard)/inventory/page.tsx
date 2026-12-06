@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Package, Pencil, Plus, Search, Truck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Package, Pencil, Plus, Search, Truck, Upload, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +8,7 @@ import { Input, Select } from "@/components/ui/Field";
 import { Column, DataTable } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { ProductFormModal } from "@/components/inventory/ProductFormModal";
+import { ImportProductsModal } from "@/components/inventory/ImportProductsModal";
 import { ProductDetailPanel } from "@/components/inventory/ProductDetailPanel";
 import { PurchaseOrderModal } from "@/components/inventory/PurchaseOrderModal";
 import { CategoriesTab } from "@/components/inventory/CategoriesTab";
@@ -45,6 +46,7 @@ export default function InventoryPage() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [poOpen, setPoOpen] = useState(false);
   const [poProduct, setPoProduct] = useState<Product | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
 
@@ -123,6 +125,7 @@ export default function InventoryPage() {
       <PageHeader title="Inventory" subtitle="Manage your products and stock levels"
         actions={<>
           {can(user, "purchaseOrders.create") && <Button variant="secondary" onClick={() => openOrder(null)}><Truck className="h-4 w-4" /> Order Stock</Button>}
+          {can(user, "inventory.update") && <Button variant="secondary" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4" /> Import</Button>}
           {can(user, "inventory.update") && <Button onClick={() => openEdit(null)}><Plus className="h-4 w-4" /> Add Product</Button>}
         </>} />
 
@@ -201,6 +204,8 @@ export default function InventoryPage() {
         onSaved={(p) => { setFormOpen(false); if (selected) setSelected(p); reload(); notify(editing ? "Product updated" : "Product added"); }} />
       <PurchaseOrderModal open={poOpen} product={poProduct} onClose={() => setPoOpen(false)}
         onCreated={(n) => { setPoOpen(false); notify(`Purchase order ${n} created`); }} />
+      <ImportProductsModal open={importOpen} onClose={() => setImportOpen(false)}
+        onImported={(m) => { setImportOpen(false); reload(); notify(m); }} />
     </>
   );
 }

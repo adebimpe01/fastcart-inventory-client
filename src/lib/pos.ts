@@ -5,6 +5,7 @@ export interface SellableProduct {
 export interface CartLine { product: SellableProduct; qty: number }
 export interface ReceiptData {
   id: string; receiptNo: string | null; createdAt: string; paymentMethod: string;
+  status?: "COMPLETED" | "REFUNDED"; refundedAt?: string | null; refundReason?: string | null;
   business: { name: string; phone: string | null; address: string | null };
   store: string; cashier: string; customer: string | null;
   items: { name: string; quantity: number; unitPrice: number }[];
@@ -12,6 +13,7 @@ export interface ReceiptData {
 }
 export interface SaleRow {
   id: string; receiptNo: string | null; total: number; paymentMethod: string; createdAt: string;
+  status?: "COMPLETED" | "REFUNDED"; refundedAt?: string | null;
   cashier: string; customer: string | null; itemCount: number;
 }
 export const PAYMENT_LABEL: Record<string, string> = { CASH: "Cash", TRANSFER: "Transfer", CARD: "Card" };

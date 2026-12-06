@@ -35,6 +35,7 @@ export default function PosPage() {
   const [tendered, setTendered] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [catalogError, setCatalogError] = useState("");
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [recentOpen, setRecentOpen] = useState(false);
   const [initialSaleId, setInitialSaleId] = useState<string | null>(null);
@@ -58,7 +59,11 @@ export default function PosPage() {
     const q = new URLSearchParams();
     if (debounced) q.set("search", debounced);
     if (categoryId) q.set("categoryId", categoryId);
-    api<SellableProduct[]>(`/sales/products?${q}`).then((r) => { setProducts(r); setError(""); }).catch((e) => setError(e.message)).finally(() => setLoading(false));
+    setLoading(true);
+    api<SellableProduct[]>(`/sales/products?${q}`)
+      .then((r) => { setProducts(r); setCatalogError(""); })
+      .catch((e) => setCatalogError(e.message || "Could not load products. Please try again."))
+      .finally(() => setLoading(false));
   }, [debounced, categoryId, refresh]);
 
   useEffect(() => {
@@ -204,7 +209,12 @@ export default function PosPage() {
               ))}
             </div>
           )}
-          {loading ? <p className="py-10 text-center text-sm text-slate-500">Loading products…</p> : products.length === 0 ? (
+          {loading ? <p className="py-10 text-center text-sm text-slate-500">Loading products…</p> : catalogError ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
+              <p>{catalogError}</p>
+              <Button variant="secondary" size="sm" onClick={() => setRefresh((r) => r + 1)}>Retry</Button>
+            </div>
+          ) : products.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">{debounced || categoryId ? "No products match." : "No products yet. Add some in Inventory first."}</div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">

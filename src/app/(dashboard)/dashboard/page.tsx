@@ -44,6 +44,9 @@ export default function DashboardPage() {
   const [range, setRange] = useState<"7d" | "30d">("7d");
   const [d, setD] = useState<Dash | null>(null);
   const [error, setError] = useState("");
+  const [setupDismissed, setSetupDismissed] = useState(false);
+
+  useEffect(() => { setSetupDismissed(localStorage.getItem("fc_hide_setup") === "1"); }, []);
 
   useEffect(() => { api<Dash>(`/dashboard?range=${range}`).then((r) => { setD(r); setError(""); }).catch((e) => setError(e.message)); }, [range]);
 
@@ -63,7 +66,8 @@ export default function DashboardPage() {
     ? Math.round((completedSteps / steps.length) * 100)
     : 0;
 
-  const showSetup = remainingSteps.length > 0;
+  const showSetup = remainingSteps.length > 0 && !setupDismissed;
+  const dismissSetup = () => { localStorage.setItem("fc_hide_setup", "1"); setSetupDismissed(true); };
 
   return (
     <div className="space-y-6">
@@ -78,7 +82,7 @@ export default function DashboardPage() {
       {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       {showSetup && (
-        <Card title="Get started with FastCart">
+        <Card title="Get started with FastCart" action={<button type="button" onClick={dismissSetup} className="text-xs font-medium text-slate-400 hover:text-slate-600">Dismiss</button>}>
           <div className="mb-4">
             <div className="mb-2 flex items-center justify-between text-sm">
               <span className="font-medium text-slate-700">Setup progress</span>
@@ -135,7 +139,7 @@ export default function DashboardPage() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                   <XAxis dataKey="date" tickFormatter={label} tickLine={false} axisLine={false} fontSize={12} minTickGap={20} />
                   <YAxis tickLine={false} axisLine={false} fontSize={12} width={46} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : String(v))} />
-                  <Tooltip labelFormatter={(l) => label(String(l))} formatter={(v: number) => [naira(v), "Sales"]} />
+                  <Tooltip labelFormatter={(l) => label(String(l))} formatter={(v) => [naira(Number(v ?? 0)), "Sales"]} />
                   <Area type="monotone" dataKey="amount" stroke="#2563eb" strokeWidth={2.5} fill="url(#g)" />
                 </AreaChart></ResponsiveContainer></div>)}
           </Card>
