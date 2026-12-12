@@ -148,7 +148,12 @@ export default function InventoryPage() {
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
         {tabs.map(([k, label]) => (
           <button key={k} onClick={() => goTab(k)}
-            className={cn("whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium", tab === k ? "border-brand-600 text-brand-600" : "border-transparent text-slate-500 hover:text-slate-800")}>{label}</button>
+            className={cn(
+              "shrink-0 whitespace-nowrap border-b-2 px-2.5 py-3 text-xs font-medium sm:px-4 sm:text-sm",
+              tab === k
+                ? "border-brand-600 text-brand-600"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            )}>{label}</button>
         ))}
       </div>
 
