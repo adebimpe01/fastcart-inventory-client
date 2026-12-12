@@ -76,6 +76,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const [showResults, setShowResults] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -166,6 +167,23 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         setShowResults(false);
       }
     }
+    // Close notifications when tapping or clicking outside the panel.
+    useEffect(() => {
+      function handleNotifOutside(event: PointerEvent) {
+        if (
+          notifRef.current &&
+          !notifRef.current.contains(event.target as Node)
+        ) {
+          setNotifOpen(false);
+        }
+      }
+
+      document.addEventListener("pointerdown", handleNotifOutside);
+
+      return () => {
+        document.removeEventListener("pointerdown", handleNotifOutside);
+      };
+    }, []);
 
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -359,7 +377,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           </div>
         )}
 
-        <div className="relative">
+        <div ref={notifRef} className="relative">
           <button
             onClick={() => setNotifOpen((o) => !o)}
             aria-label="Notifications"
@@ -375,7 +393,6 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
           {notifOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setNotifOpen(false)} />
               <div className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <span className="text-sm font-semibold text-slate-900">Notifications</span>
