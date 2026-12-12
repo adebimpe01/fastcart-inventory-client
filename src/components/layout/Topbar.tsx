@@ -157,6 +157,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     };
   }, [query]);
 
+ 
   // Close the search dropdown when clicking outside it.
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -167,26 +168,27 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         setShowResults(false);
       }
     }
-    // Close notifications when tapping or clicking outside the panel.
-    useEffect(() => {
-      function handleNotifOutside(event: PointerEvent) {
-        if (
-          notifRef.current &&
-          !notifRef.current.contains(event.target as Node)
-        ) {
-          setNotifOpen(false);
-        }
-      }
-
-      document.addEventListener("pointerdown", handleNotifOutside);
-
-      return () => {
-        document.removeEventListener("pointerdown", handleNotifOutside);
-      };
-    }, []);
 
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Close notifications when tapping or clicking outside the panel.
+  useEffect(() => {
+    function handleNotifOutside(event: PointerEvent) {
+      if (
+        notifRef.current &&
+        !notifRef.current.contains(event.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleNotifOutside);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleNotifOutside);
+    };
   }, []);
 
   function selectResult(path: string) {
