@@ -1,4 +1,4 @@
-import { BarChart3, Crown, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingCart, Store, Truck, Users, LucideIcon } from "lucide-react";
+import { BarChart3, Crown, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingCart, Store, Truck, Users, Sparkles, LucideIcon } from "lucide-react";
 
 export interface NavItem {
   label: string;
@@ -15,6 +15,7 @@ export const NAV: NavItem[] = [
   { label: "Customers", href: "/customers", icon: Users, anyOf: ["customers.view"] },
   { label: "Employees", href: "/employees", icon: ShieldCheck, anyOf: ["employees.manage"] },
   { label: "Reports", href: "/reports", icon: BarChart3, anyOf: ["reports.view"] },
+  { label: "AI Assistant", href: "/ai-assistant", icon: Sparkles, anyOf: ["ai.use"] },
   { label: "Manage Stores", href: "/stores", icon: Store, anyOf: ["stores.manage"] },
   { label: "Subscriptions", href: "/subscriptions", icon: Crown, anyOf: ["billing.manage"] },
   // Everyone can open Settings (own profile + password); business settings inside need settings.manage.

@@ -40,6 +40,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "suppliers.manage": "Manage Suppliers", "purchaseOrders.create": "Create Purchase Orders",
   "customers.view": "View Customers", "customers.register": "Register Customers", "customers.delete": "Delete Customers",
   "employees.manage": "Manage Employees", "stores.manage": "Manage Stores", "settings.manage": "Manage Settings", "billing.manage": "Manage Billing",
+  "ai.use": "Use AI Assistant",
+  "ai.viewSales": "View Sales Insights",
+  "ai.viewFinancials": "View Financial Insights",
 };
 
 export const ACTION_LABELS: Record<string, string> = {

@@ -243,9 +243,11 @@ export default function PosPage() {
         </div>
       </div>
 
+
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white p-3 lg:hidden">
         <Button size="lg" className="w-full" onClick={() => setCartOpen(true)}><ShoppingCart className="h-5 w-5" /> {count > 0 ? `View cart (${count}) · ${naira(total)}` : "View cart"}</Button>
       </div>
+
 
       <ReceiptModal receipt={receipt} onClose={() => { setReceipt(null); searchRef.current?.focus(); }} />
       <RecentSalesModal
