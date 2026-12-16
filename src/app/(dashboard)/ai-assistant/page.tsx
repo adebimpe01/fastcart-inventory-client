@@ -42,6 +42,7 @@ interface InsightsResponse {
     totalProducts: number;
     outOfStock: number;
     lowStock: number;
+    expired: number;
     expiringSoon: number;
     pendingOrders: number;
     orders7d: number | null;
@@ -178,7 +179,7 @@ export default function AiAssistantPage() {
       ) : data ? (
         <>
           {/* Quick Snapshot Metrics */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
               <p className="text-xs font-medium text-slate-500">Out of Stock</p>
               <p className={cn("mt-1 text-2xl font-semibold", data.metrics.outOfStock > 0 ? "text-red-600" : "text-slate-900")}>
@@ -189,6 +190,12 @@ export default function AiAssistantPage() {
               <p className="text-xs font-medium text-slate-500">Low Stock</p>
               <p className={cn("mt-1 text-2xl font-semibold", data.metrics.lowStock > 0 ? "text-amber-600" : "text-slate-900")}>
                 {data.metrics.lowStock}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+              <p className="text-xs font-medium text-slate-500">Expired</p>
+              <p className={cn("mt-1 text-2xl font-semibold", data.metrics.expired > 0 ? "text-red-600" : "text-slate-900")}>
+                {data.metrics.expired}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card">
@@ -344,7 +351,9 @@ export default function AiAssistantPage() {
                               : "border border-slate-200 bg-slate-50 text-slate-800"
                           )}
                         >
-                          {m.content}
+                          {m.role === "assistant"
+                            ? m.content.replace(/\*\*(.*?)\*\*/g, "$1").replace(/\*/g, "")
+                            : m.content}
                         </div>
                       </div>
                     ))}
